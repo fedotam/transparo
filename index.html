@@ -77,7 +77,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .title-link{color:var(--ink);text-decoration:none}
 .title-link:hover{text-decoration:underline}
 .hero .card{box-shadow:0 18px 40px rgba(0,0,30,.35);border:0}
-.tools{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end;background:var(--field);padding:16px;border-radius:16px;margin:20px 0 10px}
+.tools{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:end;background:var(--field);padding:16px;border-radius:16px;margin:20px 0 10px}
 label.f{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14px}
 input[type=text],input[type=number],input[type=email],input[type=search],select,textarea{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;font-size:16px;width:100%}
 textarea{min-height:130px;resize:vertical}
@@ -152,6 +152,7 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap;
 #modal .box{background:var(--card);border-radius:20px;padding:24px;max-width:520px;width:100%;max-height:90vh;overflow:auto}
 #modal .box p{margin-top:10px;color:var(--mut)}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:1100px){.tools{grid-template-columns:repeat(3,minmax(0,1fr))}.tools .q{grid-column:1/-1}}
 @media(max-width:900px){.tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tools .q{grid-column:1/-1}.detail,.bp{grid-template-columns:minmax(0,1fr)}.side{position:static}}
 @media(max-width:720px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.nav{margin-left:0;width:100%}.nav a{padding:8px 10px;font-size:14px}.two{grid-template-columns:minmax(0,1fr)}.review dl{grid-template-columns:minmax(0,1fr) auto}.review dt{grid-column:1/-1}.top{position:static}}
 @media(max-width:480px){.hb{grid-template-columns:7em minmax(0,1fr) 2.2em}.li{grid-template-columns:12px minmax(0,1fr) auto}.li .rm{grid-column:2/-1;justify-self:start}}
@@ -223,7 +224,7 @@ const eur=n=>n>=1e6?'€'+(n/1e6).toFixed(n%1e6?1:0)+'M':fmt0.format(n);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const perRes=p=>p.budget/RES/p.years;
 const KEY='transparo-proto-v1';
-const fresh=()=>({projects:JSON.parse(JSON.stringify(SEED)),votes:{health:1,library:1},pv:{},income:{amount:1400,period:'month'},draft:{},step:1,f:{q:'',inst:'',cat:'',sort:'sup'}});
+const fresh=()=>({projects:JSON.parse(JSON.stringify(SEED)),votes:{health:1,library:1},pv:{},income:{amount:1400,period:'month'},draft:{},step:1,f:{q:'',inst:'',cat:'',mine:'',sort:'sup'}});
 let S=fresh();
 try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(fresh(),JSON.parse(raw))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -240,7 +241,8 @@ const art=(cat,h)=>`<svg class="art" style="height:${h||120}px" viewBox="0 0 120
 const total=p=>p.sup+p.opp;
 const pct=p=>total(p)?Math.round(p.sup/total(p)*100):0;
 const myMonthly=()=>S.projects.filter(p=>S.votes[p.id]===1&&p.status!=='review').reduce((a,p)=>a+perRes(p)/12,0);
-const monthlyIncome=()=>{const a=+S.income.amount;return S.income.period==='year'?a/12:a};
+const parseAmt=v=>{let t=String(v??'').replace(/[€\s]/g,'');if(/,\d{1,2}$/.test(t))t=t.replace(/\./g,'').replace(',','.');else t=t.replace(/[,.](?=\d{3}(\D|$))/g,'');const n=Number(t);return t&&isFinite(n)?n:NaN};
+const monthlyIncome=()=>{const a=parseAmt(S.income.amount);return S.income.period==='year'?a/12:a};
 
 function voteBtns(p){
   const v=S.votes[p.id]||0,dis=p.status==='review'?' disabled':'';
@@ -299,15 +301,16 @@ function ico(k){
 
 function list(){
   const f=S.f,q=f.q.trim().toLowerCase();
-  let ps=S.projects.filter(p=>(!q||(p.title+' '+p.desc+' '+p.inst).toLowerCase().includes(q))&&(!f.inst||p.inst===f.inst)&&(!f.cat||p.cat===f.cat));
+  let ps=S.projects.filter(p=>(!q||(p.title+' '+p.desc+' '+p.inst).toLowerCase().includes(q))&&(!f.inst||p.inst===f.inst)&&(!f.cat||p.cat===f.cat)&&(!f.mine||(f.mine==='voted'?!!S.votes[p.id]:!S.votes[p.id])));
   const sorts={sup:(a,b)=>b.sup-a.sup,score:(a,b)=>(b.score||0)-(a.score||0),cost:(a,b)=>perRes(a)-perRes(b),soon:(a,b)=>(a.days??999)-(b.days??999)};
   ps.sort(sorts[f.sort]);
-  const any=f.q||f.inst||f.cat;
+  const any=f.q||f.inst||f.cat||f.mine;
   return `<section class="band"><div class="wrap"><h1>Projects</h1><p class="hint" style="margin-top:8px;font-size:16px">Support or oppose any project. You can change your vote until voting closes.</p>
   <div class="tools" role="search">
    <label class="f q">Search<input type="search" id="fq" value="${esc(f.q)}" placeholder="Title, institution or keyword"></label>
    <label class="f">Institution<select id="fi"><option value="">All institutions</option>${[...new Set(S.projects.map(p=>p.inst))].sort().map(i=>`<option ${f.inst===i?'selected':''}>${esc(i)}</option>`).join('')}</select></label>
    <label class="f">Category<select id="fc"><option value="">All categories</option>${Object.entries(CATS).map(([k,v])=>`<option value="${k}" ${f.cat===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
+   <label class="f">Show<select id="fm"><option value="">All projects</option><option value="voted" ${f.mine==='voted'?'selected':''}>Projects I voted on</option><option value="not" ${f.mine==='not'?'selected':''}>Not voted yet</option></select></label>
    <label class="f">Sort by<select id="fs">${[['sup','Most supported'],['score','Highest impact'],['cost','Lowest cost to you'],['soon','Closing soonest']].map(([k,v])=>`<option value="${k}" ${f.sort===k?'selected':''}>${v}</option>`).join('')}</select></label>
    <button class="btn ghost" id="fclear" ${any?'':'disabled'}>Clear</button>
   </div>
@@ -348,12 +351,22 @@ function detail(id){
   </aside></div></div></section>`;
 }
 
-function budget(){
-  const inc=S.income,mI=monthlyIncome(),bad=!(mI>0);
+const COLS=['#1b3fd8','#d9480f','#0f2a8a','#7d96ff','#e8915f','#3d5ff2'];
+function incMsg(){const inc=S.income,mI=monthlyIncome();return !(mI>0)?'Enter an amount above €0, for example 1200.':inc.period==='year'?`That's about ${fmt0.format(mI)} a month.`:`That's about ${fmt0.format(mI*12)} a year.`}
+function bpRes(){
+  const mI=monthlyIncome(),bad=!(mI>0);
   const sup=S.projects.filter(p=>S.votes[p.id]===1&&p.status!=='review');
   const m=myMonthly(),share=bad?0:m/mI*100;
   const five=sup.reduce((a,p)=>a+perRes(p)*Math.min(p.years,5),0);
-  const cols=['#1b3fd8','#d9480f','#0f2a8a','#7d96ff','#e8915f','#3d5ff2'];
+  return `<p class="hint">Your monthly share</p>
+    <div class="big">${fmt2.format(m)}</div>
+    <p style="margin-top:8px" aria-live="polite">${sup.length?(bad?'Add your income to compare.':`${share<0.01?'Less than 0.01':share.toFixed(2)}% of your monthly income (${fmt0.format(mI)}) · ${fmt0.format(five)} over 5 years`):'You don\'t support any projects yet.'}</p>
+    ${sup.length?`<div class="share" aria-hidden="true">${sup.map((p,i)=>`<i style="width:${perRes(p)/12/m*100}%;background:${COLS[i%COLS.length]}"></i>`).join('')}</div>
+    <div>${sup.map((p,i)=>`<div class="li"><span class="dot" style="background:${COLS[i%COLS.length]}"></span><a class="title-link" href="#p-${p.id}">${esc(p.title)}</a><b>${fmt2.format(perRes(p)/12)}/mo</b><button class="linkbtn rm" data-vote="${p.id}" data-v="1">Remove support</button></div>`).join('')}</div>`
+    :`<div class="empty" style="margin-top:16px"><p class="hint" style="margin-bottom:14px">Support projects to see how they add up.</p><a class="btn pri" href="#projects">Browse projects</a></div>`}`;
+}
+function budget(){
+  const inc=S.income,bad=!(monthlyIncome()>0);
   return `<section class="band"><div class="wrap">
   <h1>Budget Pal</h1><p class="hint" style="font-size:16px;margin:8px 0 22px;max-width:60ch">See what the projects you support would cost you each month, compared with your income. This is an estimate: each project's budget is split equally between Porto's residents over its duration.</p>
   <div class="bp">
@@ -361,22 +374,16 @@ function budget(){
     <h3>Your income</h3>
     <div><span class="hint" id="perl" style="display:block;margin-bottom:6px">I'm entering it</span><div class="seg" role="group" aria-labelledby="perl"><button data-per="month" aria-pressed="${inc.period==='month'}">Per month</button><button data-per="year" aria-pressed="${inc.period==='year'}">Per year</button></div></div>
     <label class="f" for="inc">Income after tax <span class="hint">Only stored in this browser</span></label>
-    <div class="money"><span>€</span><input id="inc" type="number" inputmode="decimal" min="0" step="10" value="${esc(inc.amount)}" aria-describedby="incmsg" class="${bad?'err-in':''}"></div>
-    <p id="incmsg" class="${bad?'err':'hint'}">${bad?'Enter an amount above €0, for example 1200.':inc.period==='year'?`That's about ${fmt0.format(mI)} a month.`:`That's about ${fmt0.format(mI*12)} a year.`}</p>
+    <div class="money"><span>€</span><input id="inc" type="text" inputmode="decimal" autocomplete="off" value="${esc(inc.amount)}" aria-describedby="incmsg" class="${bad?'err-in':''}"></div>
+    <p id="incmsg" class="${bad?'err':'hint'}">${incMsg()}</p>
     <details style="border:0;padding:0"><summary>How is this calculated?</summary><p>For each project you support: budget ÷ ${nf.format(RES)} residents ÷ years. Projects you oppose or haven't voted on are not included. Real costs depend on how each project is financed.</p></details>
    </div>
-   <div class="panel">
-    <p class="hint">Your monthly share</p>
-    <div class="big" aria-live="polite">${fmt2.format(m)}</div>
-    <p style="margin-top:8px">${sup.length?(bad?'Add your income to compare.':`${share<0.01?'Less than 0.01':share.toFixed(2)}% of your monthly income · ${fmt0.format(five)} over 5 years`):'You don\'t support any projects yet.'}</p>
-    ${sup.length?`<div class="share" aria-hidden="true">${sup.map((p,i)=>`<i style="width:${perRes(p)/12/m*100}%;background:${cols[i%cols.length]}"></i>`).join('')}</div>
-    <div>${sup.map((p,i)=>`<div class="li"><span class="dot" style="background:${cols[i%cols.length]}"></span><a class="title-link" href="#p-${p.id}">${esc(p.title)}</a><b>${fmt2.format(perRes(p)/12)}/mo</b><button class="linkbtn rm" data-vote="${p.id}" data-v="1">Remove support</button></div>`).join('')}</div>`
-    :`<div class="empty" style="margin-top:16px"><p class="hint" style="margin-bottom:14px">Support projects to see how they add up.</p><a class="btn pri" href="#projects">Browse projects</a></div>`}
-   </div>
+   <div class="panel" id="bpres">${bpRes()}</div>
   </div></div></section>`;
 }
 
 const STEPS=['Institution','Project','Budget','Review'];
+function costNote(){const b=+S.draft.budget,y=+S.draft.years||0;return b>0&&y>0?`Residents will see this as <b>${fmt2.format(b/RES/y)}</b> per resident per year (${fmt2.format(b/RES/y/12)} a month).`:'Enter a budget and duration to see what this costs each resident.'}
 function submit(){
   const d=S.draft,s=S.step;
   if(s===5)return done();
@@ -389,10 +396,10 @@ function submit(){
    ${fld('d-cat','Category',`<select id="d-cat" data-k="cat"><option value="">Choose a category</option>${Object.entries(CATS).map(([k,v])=>`<option value="${k}" ${d.cat===k?'selected':''}>${esc(v)}</option>`).join('')}</select>`,1)}
    ${fld('d-desc','Description',`<textarea id="d-desc" data-k="desc" maxlength="1200" placeholder="What will you build or change? Who benefits, and why is it needed now?">${esc(d.desc)}</textarea>`,1,`${(d.desc||'').length}/1200 · at least 80 characters`)}
    ${fld('d-img','Image (optional)',`<input id="d-img" type="file" accept="image/*">${d.img?`<img class="preview" src="${d.img}" alt="Preview of the chosen image"><button class="linkbtn" data-act="noimg">Remove image</button>`:''}`,0,'A photo of the site or a sketch. Projects without one get an illustration.')}`;
-  if(s===3){const b=+d.budget,y=+d.years||0,ok=b>0&&y>0;
+  if(s===3){
    body=`<div class="two">${fld('d-budget','Estimated budget',`<div class="money"><span>€</span><input id="d-budget" type="number" min="1000" step="1000" inputmode="numeric" data-k="budget" value="${esc(d.budget)}" placeholder="250000"></div>`,1,'Total cost including VAT, in euros.')}
    ${fld('d-years','Duration',`<select id="d-years" data-k="years"><option value="">Choose</option>${[1,2,3,4,5,6,7,8,9,10].map(n=>`<option value="${n}" ${+d.years===n?'selected':''}>${n} ${n>1?'years':'year'}</option>`).join('')}</select>`,1,'How long it takes to pay for and build.')}</div>
-   <div class="notice" aria-live="polite">${ok?`Residents will see this as <b>${fmt2.format(b/RES/y)}</b> per resident per year (${fmt2.format(b/RES/y/12)} a month).`:'Enter a budget and duration to see what this costs each resident.'}</div>`}
+   <div class="notice" id="d-cost" aria-live="polite">${costNote()}</div>`}
   if(s===4){const rows=[['Institution',d.inst==='other'?d.other:d.inst,1],['Contact email',d.mail,1],['Title',d.title,2],['Category',CATS[d.cat],2],['Description',d.desc,2],['Image',d.img?'Added':'None (an illustration will be used)',2],['Budget',fmt0.format(+d.budget),3],['Duration',d.years+(+d.years>1?' years':' year'),3],['Cost per resident',fmt2.format(+d.budget/RES/+d.years)+' a year',3]];
    body=`<div class="review panel"><dl>${rows.map(([k,v,st])=>`<dt>${k}</dt><dd>${esc(v)}</dd><button class="linkbtn" data-go="${st}" aria-label="Edit ${k}">Edit</button>`).join('')}</dl></div><p class="hint">After you submit, the city's team reviews the project within 5 working days. You can't edit it during review.</p>`}
   return `<section class="band"><div class="wrap wiz">
@@ -479,7 +486,7 @@ document.addEventListener('click',e=>{
   if(a==='discard')modal('Discard this draft?','<p>Everything you entered in this form will be deleted. This can\'t be undone.</p>',[{l:'Keep editing'},{l:'Discard draft',pri:1,fn:()=>{S.draft={};S.step=1;save();render();toast('Draft discarded.')}}]);
   if(a==='noimg'){delete S.draft.img;save();soft()}
   if(a==='another'){S.draft={};S.step=1;save();render()}
-  if(t.id==='fclear'||t.id==='fclear2'){S.f={q:'',inst:'',cat:'',sort:S.f.sort};save();render(false)}
+  if(t.id==='fclear'||t.id==='fclear2'){S.f={q:'',inst:'',cat:'',mine:'',sort:S.f.sort};save();render(false)}
   if(t.id==='toastUndo'&&undoFn){const f=undoFn;undoFn=null;document.getElementById('toast').classList.remove('show');f()}
   if(t.id==='reset')modal('Reset the demo?','<p>Votes, your income, drafts and submitted projects go back to the starting example.</p>',[{l:'Cancel'},{l:'Reset',pri:1,fn:()=>{S=fresh();save();render();toast('Demo reset.')}}]);
 });
@@ -487,10 +494,12 @@ document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='fq'){S.f.q=t.value;save();soft();return}
   if(t.id==='inc'){S.income.amount=t.value;save();
-    const mI=monthlyIncome(),m=myMonthly(),msg=document.getElementById('incmsg');
-    soft();return}
+    const bad=!(monthlyIncome()>0),msg=document.getElementById('incmsg');
+    msg.textContent=incMsg();msg.className=bad?'err':'hint';t.classList.toggle('err-in',bad);
+    document.getElementById('bpres').innerHTML=bpRes();return}
   if(t.dataset.k){S.draft[t.dataset.k]=t.value;save();
-    if(t.dataset.k==='inst'||t.dataset.k==='budget'||t.dataset.k==='years')soft();
+    if(t.dataset.k==='inst'||t.dataset.k==='years')soft();
+    else if(t.dataset.k==='budget'){const n=document.getElementById('d-cost');if(n)n.innerHTML=costNote()}
     else{const h=document.getElementById(t.id+'-h');if(t.id==='d-title')h.textContent=`${t.value.length}/90 characters · say what changes, and where`;if(t.id==='d-desc')h.textContent=`${t.value.length}/1200 · at least 80 characters`;const s=document.getElementById('saved');if(s)s.textContent='Draft saved'}
     if(t.getAttribute('aria-invalid')){t.classList.remove('err-in');t.removeAttribute('aria-invalid');const er=document.getElementById(t.id+'-e');if(er)er.hidden=true}}
 });
@@ -498,6 +507,7 @@ document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='fi'){S.f.inst=t.value;save();render(false)}
   if(t.id==='fc'){S.f.cat=t.value;save();render(false)}
+  if(t.id==='fm'){S.f.mine=t.value;save();render(false)}
   if(t.id==='fs'){S.f.sort=t.value;save();render(false)}
   if(t.id==='d-img'&&t.files[0]){const f=t.files[0];if(f.size>5e6){const er=document.getElementById('d-img-e');er.hidden=false;er.textContent='Choose an image under 5 MB.';return}
     const r=new FileReader();r.onload=()=>{S.draft.img=r.result;save();soft()};r.readAsDataURL(f)}
